@@ -1,0 +1,218 @@
+{
+  "kpis": [
+    {
+      "kpi": "Answer F1 (SQuAD v1.1)",
+      "target": ">= 80%",
+      "measured": "71.1%",
+      "sample_size": 200,
+      "status": "NOT MET"
+    },
+    {
+      "kpi": "Recall@5 (SQuAD)",
+      "target": ">= 90%",
+      "measured": "79.0%",
+      "sample_size": 200,
+      "status": "NOT MET"
+    },
+    {
+      "kpi": "Recall@5 (SciFact)",
+      "target": ">= 90%",
+      "measured": "87.0%",
+      "sample_size": 188,
+      "status": "NOT MET"
+    },
+    {
+      "kpi": "Grounded-answer rate (NLI est.)",
+      "target": ">= 90%",
+      "measured": "7.7%",
+      "sample_size": 78,
+      "status": "NOT MET"
+    },
+    {
+      "kpi": "Hallucination rate (NLI est.)",
+      "target": "<= 10%",
+      "measured": "91.0%",
+      "sample_size": 78,
+      "status": "NOT MET"
+    },
+    {
+      "kpi": "Generation speed (tokens/s)",
+      "target": ">= 20 tok/s",
+      "measured": "19.3",
+      "sample_size": 10,
+      "status": "NOT MET"
+    }
+  ],
+  "scifact": {
+    "A_BM25": {
+      "recall_at_5": 0.7557624113475178,
+      "hit_rate_at_5": 0.776595744680851,
+      "n": 188
+    },
+    "B_Dense": {
+      "recall_at_5": 0.876241134751773,
+      "hit_rate_at_5": 0.8936170212765957,
+      "n": 188
+    },
+    "C_Hybrid_RRF": {
+      "recall_at_5": 0.8695921985815602,
+      "hit_rate_at_5": 0.8882978723404256,
+      "n": 188
+    }
+  },
+  "squad": {
+    "A_BM25": {
+      "recall_at_5": 0.92,
+      "rag_em": 0.79,
+      "rag_f1": 0.8390721288515407,
+      "oracle_em": 0.86,
+      "oracle_f1": 0.9207179621848739,
+      "n": 200
+    },
+    "B_Dense": {
+      "recall_at_5": 0.9,
+      "rag_em": 0.77,
+      "rag_f1": 0.8226832399626517,
+      "oracle_em": 0.86,
+      "oracle_f1": 0.9207179621848739,
+      "n": 200
+    },
+    "C_Hybrid_RRF": {
+      "recall_at_5": 0.79,
+      "rag_em": 0.665,
+      "rag_f1": 0.7112812598029989,
+      "oracle_em": 0.86,
+      "oracle_f1": 0.9207179621848739,
+      "n": 200
+    }
+  },
+  "verdicts": {
+    "accuracy": 0.6063829787234043,
+    "macro_f1": 0.46631393298059964,
+    "report": {
+      "SUPPORTED": {
+        "precision": 0.9538461538461539,
+        "recall": 0.5,
+        "f1-score": 0.656084656084656,
+        "support": 124.0
+      },
+      "CONTRADICTED": {
+        "precision": 0.6842105263157895,
+        "recall": 0.8125,
+        "f1-score": 0.7428571428571429,
+        "support": 64.0
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "accuracy": 0.6063829787234043,
+      "macro avg": {
+        "precision": 0.5460188933873145,
+        "recall": 0.4375,
+        "f1-score": 0.46631393298059964,
+        "support": 188.0
+      },
+      "weighted avg": {
+        "precision": 0.8620553019209234,
+        "recall": 0.6063829787234043,
+        "f1-score": 0.685624226049758,
+        "support": 188.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        62,
+        24,
+        38
+      ],
+      [
+        3,
+        52,
+        9
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "abstention_rate": 0.35333333333333333,
+    "n_labeled": 188,
+    "n_total": 300
+  },
+  "verdicts_no_abstain": {
+    "accuracy": 0.723404255319149,
+    "macro_f1": 0.720845231296402,
+    "report": {
+      "SUPPORTED": {
+        "precision": 0.9390243902439024,
+        "recall": 0.6209677419354839,
+        "f1-score": 0.7475728155339806,
+        "support": 124.0
+      },
+      "CONTRADICTED": {
+        "precision": 0.5566037735849056,
+        "recall": 0.921875,
+        "f1-score": 0.6941176470588235,
+        "support": 64.0
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 0.0
+      },
+      "accuracy": 0.723404255319149,
+      "macro avg": {
+        "precision": 0.49854272127626936,
+        "recall": 0.5142809139784946,
+        "f1-score": 0.48056348753093464,
+        "support": 188.0
+      },
+      "weighted avg": {
+        "precision": 0.8088386484025417,
+        "recall": 0.723404255319149,
+        "f1-score": 0.729375311372225,
+        "support": 188.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        77,
+        47,
+        0
+      ],
+      [
+        5,
+        59,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "abstention_rate": 0.0,
+    "n_labeled": 188,
+    "n_total": 300
+  },
+  "qa_grounding": {
+    "qa_grounded_rate": 0.235,
+    "n": 200
+  },
+  "court_grounding": {
+    "grounded_rate": 0.07692307692307693,
+    "hallucination_rate": 0.9102564102564102,
+    "n_sentences": 78,
+    "n_claims": 50
+  },
+  "speed": {
+    "median_tokens_per_sec": 19.339226963131548,
+    "median_retrieval_ms": 536.2760735001757,
+    "n_runs": 10
+  }
+}

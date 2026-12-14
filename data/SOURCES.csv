@@ -1,0 +1,12 @@
+name,role,url,licence_as_stated,date_checked,how_checked,status
+SciFact (Hugging Face),Domain corpus & validation claims,https://huggingface.co/api/datasets/allenai/scifact,cc-by-nc-2.0,2026-12-13,HF API & raw README,verified
+SciFact (GitHub),Original SciFact repo & LICENSE.md,https://raw.githubusercontent.com/allenai/scifact/master/LICENSE.md,Claims: CC BY 4.0; Abstracts (S2ORC): ODC-By 1.0; Code: Apache 2.0,2026-12-13,GitHub raw LICENSE.md,verified
+SQuAD v1.1,Extractive QA corpus & sampled questions,https://huggingface.co/api/datasets/rajpurkar/squad,cc-by-sa-4.0,2026-12-13,HF API & raw README,verified
+Qwen/Qwen2.5-0.5B-Instruct,Courtroom JSON generator (Run 7 / courtroom.py default),https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct,apache-2.0,2026-12-13,HF API,verified
+Qwen/Qwen2.5-1.5B-Instruct,Courtroom JSON generator (Runs 2-6),https://huggingface.co/api/models/Qwen/Qwen2.5-1.5B-Instruct,apache-2.0,2026-12-13,HF API,verified
+BAAI/bge-small-en-v1.5,Dense retrieval embedder,https://huggingface.co/api/models/BAAI/bge-small-en-v1.5,mit,2026-12-13,HF API,verified
+cross-encoder/nli-deberta-v3-base,NLI verdict & grounding gate model,https://huggingface.co/api/models/cross-encoder/nli-deberta-v3-base,apache-2.0,2026-12-13,HF API,verified
+cross-encoder/ms-marco-MiniLM-L-12-v2,Cross-encoder reranker (Runs 6-7),https://huggingface.co/api/models/cross-encoder/ms-marco-MiniLM-L-12-v2,apache-2.0,2026-12-13,HF API,verified
+deepset/roberta-base-squad2,Extractive QA reader (Runs 3-7),https://huggingface.co/api/models/deepset/roberta-base-squad2,cc-by-4.0,2026-12-13,HF API & raw README,verified
+rank-bm25,BM25Okapi lexical retriever,https://pypi.org/pypi/rank-bm25/json,Apache2.0,2026-12-13,PyPI JSON API,verified
+faiss,Dense vector index (IndexFlatIP),https://api.github.com/repos/facebookresearch/faiss,MIT,2026-12-13,GitHub API (faiss-cpu PyPI license field is None),verified

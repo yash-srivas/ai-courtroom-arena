@@ -1,0 +1,59 @@
+[{"stream_name":"stderr","time":8.339369502,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.339416625,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.339423935,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.339428508,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":8.977788977,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.977823837,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.977827597,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.977830209,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":13.036587152,"data":"Detected platform: colab\n"}
+,{"stream_name":"stdout","time":17.610476662,"data":"Environment: {'platform': 'colab', 'device': 'cuda', 'gpu_name': 'Tesla T4', 'dtype': 'float16', 'ram_gb': 31.3}\n"}
+,{"stream_name":"stdout","time":17.610512508,"data":"Outputs \u0026 cache directory: /kaggle/working/results\n"}
+,{"stream_name":"stdout","time":24.750783748,"data":"\u001b[31mERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\r\n"}
+,{"stream_name":"stdout","time":24.750817099,"data":"bigframes 2.51.0 requires google-cloud-bigquery-storage\u003c3.0.0,\u003e=2.30.0, which is not installed.\r\n"}
+,{"stream_name":"stdout","time":24.750821167,"data":"pathos 0.3.5 requires dill\u003e=0.4.1, but you have dill 0.3.8 which is incompatible.\r\n"}
+,{"stream_name":"stdout","time":24.750824104,"data":"pathos 0.3.5 requires multiprocess\u003e=0.70.19, but you have multiprocess 0.70.16 which is incompatible.\r\n"}
+,{"stream_name":"stdout","time":24.750826924,"data":"tpot 1.1.0 requires dill\u003e=0.3.9, but you have dill 0.3.8 which is incompatible.\r\n"}
+,{"stream_name":"stdout","time":24.750829512,"data":"dopamine-rl 4.1.2 requires gym\u003c=0.25.2, but you have gym 0.26.2 which is incompatible.\r\n"}
+,{"stream_name":"stdout","time":24.750832018,"data":"gcsfs 2025.12.0 requires fsspec==2025.12.0, but you have fsspec 2025.3.0 which is incompatible.\u001b[0m\u001b[31m\r\n"}
+,{"stream_name":"stderr","time":27.496805978,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stderr","time":27.496834158,"data":"\n"}
+,{"stream_name":"stderr","time":27.496839378,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":31.903655753,"data":"\u001b[0mSciFact chunks: 45952 | claims: 300\n"}
+,{"stream_name":"stdout","time":31.903697201,"data":"SciFact gold label counts: Counter({'SUPPORTED': 124, None: 112, 'CONTRADICTED': 64})\n"}
+,{"stream_name":"stdout","time":31.903702665,"data":"Avg SciFact chunk words: 35.9\n"}
+,{"stream_name":"stdout","time":31.903706476,"data":"Example SciFact claim: {'claim_id': '1', 'claim': '0-dimensional biomaterials show inductive properties.', 'gold_label': None, 'gold_doc_ids': []}\n"}
+,{"stream_name":"stdout","time":31.903710453,"data":"SQuAD unique paragraphs: 2067 | sampled QA: 200\n"}
+,{"stream_name":"stdout","time":31.903714129,"data":"Avg SQuAD paragraph words: 122.8\n"}
+,{"stream_name":"stdout","time":58.664753284,"data":"Building BM25 \u0026 FAISS indexes (first run)...\n"}
+,{"stream_name":"stdout","time":142.143810792,"data":"Indexes ready!\n"}
+,{"stream_name":"stderr","time":154.148213498,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stderr","time":154.148246138,"data":"\n"}
+,{"stream_name":"stderr","time":154.148252512,"data":"[transformers] `torch_dtype` is deprecated! Use `dtype` instead!\n"}
+,{"stream_name":"stdout","time":175.317529958,"data":"Models loaded! LLM dtype: float16\n"}
+,{"stream_name":"stdout","time":181.814502631,"data":"Claim: 0-dimensional biomaterials show inductive properties.\n"}
+,{"stream_name":"stdout","time":181.814563976,"data":"Predicted Verdict: CONTRADICTED | Gold Label (separate): None\n"}
+,{"stream_name":"stdout","time":181.814589491,"data":"Case Output: {'verdict': 'CONTRADICTED', 'max_ent': 0.002571920631453395, 'max_con': 0.9997031092643738, 'arguments': {'prosecution': 'No exhibit directly supports the claim that 0-dimensional biomaterials show inductive properties.', 'defence': 'Several exhibits suggest that biological materials can stiffen due to deformation, contradicting the claim about 0-dimensional biomaterials showing inductive properties.', 'judge_explanation': 'Exhibits E1-E5 do not provide evidence supporting the idea that 0-dimensional biomaterials have inductive properties.'}, 'invalid_citations': [], 'tokens': 100, 'gen_seconds': 6.009926019999966, 'error': None}\n"}
+,{"stream_name":"stdout","time":265.79269847,"data":"SciFact Retrieval (Recall@5 \u0026 separate Hit Rate@5): {'A_BM25': {'recall_at_5': 0.7557624113475178, 'hit_rate_at_5': 0.776595744680851, 'n': 188}, 'B_Dense': {'recall_at_5': 0.876241134751773, 'hit_rate_at_5': 0.8936170212765957, 'n': 188}, 'C_Hybrid_RRF': {'recall_at_5': 0.8576241134751772, 'hit_rate_at_5': 0.8776595744680851, 'n': 188}}\n"}
+,{"stream_name":"stdout","time":440.413012822,"data":"Verdict (abstain=True): {'accuracy': 0.5797872340425532, 'macro_f1': 0.4516318804992838, 'report': {'SUPPORTED': {'precision': 0.9824561403508771, 'recall': 0.45161290322580644, 'f1-score': 0.6187845303867403, 'support': 124.0}, 'CONTRADICTED': {'precision': 0.6625, 'recall': 0.828125, 'f1-score': 0.7361111111111112, 'support': 64.0}, 'INSUFFICIENT_EVIDENCE': {'precision': 0.0, 'recall': 0.0, 'f1-score': 0.0, 'support': 0.0}, 'accuracy': 0.5797872340425532, 'macro avg': {'precision': 0.5483187134502924, 'recall': 0.4265793010752688, 'f1-score': 0.4516318804992838, 'support': 188.0}, 'weighted avg': {'precision': 0.8735349010824934, 'recall': 0.5797872340425532, 'f1-score': 0.65872549403759, 'support': 188.0}}, 'confusion_matrix': [[56, 27, 41], [1, 53, 10], [0, 0, 0]], 'abstention_rate': 0.38333333333333336, 'n_labeled': 188, 'n_total': 300}\n"}
+,{"stream_name":"stdout","time":440.41308935,"data":"Verdict Ablation (abstain=False): {'accuracy': 0.7340425531914894, 'macro_f1': 0.7321021431828545, 'report': {'SUPPORTED': {'precision': 0.9625, 'recall': 0.6209677419354839, 'f1-score': 0.7549019607843137, 'support': 124.0}, 'CONTRADICTED': {'precision': 0.5648148148148148, 'recall': 0.953125, 'f1-score': 0.7093023255813954, 'support': 64.0}, 'INSUFFICIENT_EVIDENCE': {'precision': 0.0, 'recall': 0.0, 'f1-score': 0.0, 'support': 0.0}, 'accuracy': 0.7340425531914894, 'macro avg': {'precision': 0.509104938271605, 'recall': 0.5246975806451614, 'f1-score': 0.48806809545523633, 'support': 188.0}, 'weighted avg': {'precision': 0.8271178092986603, 'recall': 0.7340425531914894, 'f1-score': 0.7393786807152352, 'support': 188.0}}, 'confusion_matrix': [[77, 47, 0], [3, 61, 0], [0, 0, 0]], 'abstention_rate': 0.0, 'n_labeled': 188, 'n_total': 300}\n"}
+,{"stream_name":"stdout","time":978.4220612,"data":"SQuAD Evaluation: {'A_BM25': {'recall_at_5': 0.92, 'rag_em': 0.56, 'rag_f1': 0.658487881571473, 'oracle_em': 0.71, 'oracle_f1': 0.8192781746117659, 'n': 200}, 'B_Dense': {'recall_at_5': 0.9, 'rag_em': 0.575, 'rag_f1': 0.6744607214962184, 'oracle_em': 0.71, 'oracle_f1': 0.8192781746117659, 'n': 200}, 'C_Hybrid_RRF': {'recall_at_5': 0.95, 'rag_em': 0.585, 'rag_f1': 0.6729362720612722, 'oracle_em': 0.71, 'oracle_f1': 0.8192781746117659, 'n': 200}}\n"}
+,{"stream_name":"stdout","time":1503.784940276,"data":"QA Grounding (NLI est.): {'qa_grounded_rate': 0.25, 'n': 200}\n"}
+,{"stream_name":"stdout","time":1503.784981882,"data":"Courtroom Grounding (NLI est., 50 claims): {'grounded_rate': 0.0, 'hallucination_rate': 0.8285714285714286, 'n_sentences': 70, 'n_claims': 50}\n"}
+,{"stream_name":"stdout","time":1580.559151761,"data":"Speed Benchmark: Tesla T4 Qwen/Qwen2.5-1.5B-Instruct float16 {'median_tokens_per_sec': 17.759542272344177, 'median_retrieval_ms': 180.95649900010358, 'n_runs': 10}\n"}
+,{"stream_name":"stdout","time":1580.582769083,"data":"{'kpi': 'Answer F1 (SQuAD v1.1)', 'target': '\u003e= 80%', 'measured': '67.3%', 'sample_size': 200, 'status': 'NOT MET'}\n"}
+,{"stream_name":"stdout","time":1580.582795812,"data":"{'kpi': 'Recall@5 (SQuAD)', 'target': '\u003e= 90%', 'measured': '95.0%', 'sample_size': 200, 'status': 'MET'}\n"}
+,{"stream_name":"stdout","time":1580.582802301,"data":"{'kpi': 'Recall@5 (SciFact)', 'target': '\u003e= 90%', 'measured': '85.8%', 'sample_size': 188, 'status': 'NOT MET'}\n"}
+,{"stream_name":"stdout","time":1580.582807446,"data":"{'kpi': 'Grounded-answer rate (NLI est.)', 'target': '\u003e= 90%', 'measured': '0.0%', 'sample_size': 70, 'status': 'NOT MET'}\n"}
+,{"stream_name":"stdout","time":1580.582812761,"data":"{'kpi': 'Hallucination rate (NLI est.)', 'target': '\u003c= 10%', 'measured': '82.9%', 'sample_size': 70, 'status': 'NOT MET'}\n"}
+,{"stream_name":"stdout","time":1580.582817735,"data":"{'kpi': 'Generation speed (tokens/s)', 'target': '\u003e= 20 tok/s', 'measured': '17.8', 'sample_size': 10, 'status': 'NOT MET'}\n"}
+,{"stream_name":"stdout","time":1580.582823171,"data":"Batch run complete — skipping Gradio launch. Outputs saved in /kaggle/working/results\n"}
+,{"stream_name":"stderr","time":1586.608408565,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1586.60844452,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1586.775748983,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1586.775782192,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1587.567852664,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":1587.744470137,"data":"[NbConvertApp] Writing 722039 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":1590.406312594,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1591.055230367,"data":"[NbConvertApp] Writing 880084 bytes to __results__.html\n"}
+]

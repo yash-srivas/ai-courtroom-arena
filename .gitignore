@@ -1,0 +1,18 @@
+# Environment & secrets
+.env
+.env.*
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large binary index & pickle artifacts
+*.faiss
+*.pkl

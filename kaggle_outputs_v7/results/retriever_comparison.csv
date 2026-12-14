@@ -1,0 +1,4 @@
+config,scifact_recall@5,scifact_hit_rate@5,squad_recall@5,squad_rag_f1,squad_oracle_f1
+A_BM25,0.7558,0.7766,0.92,0.8391,0.9207
+B_Dense,0.8762,0.8936,0.9,0.8227,0.9207
+C_Hybrid_RRF,0.8944,0.9149,0.985,0.8627,0.9207

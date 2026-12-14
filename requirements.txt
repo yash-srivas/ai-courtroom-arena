@@ -1,0 +1,11 @@
+transformers
+sentence-transformers
+faiss-cpu
+rank_bm25
+numpy
+datasets==3.6.0
+scikit-learn
+gradio==6.33.0
+pyyaml
+psutil
+accelerate

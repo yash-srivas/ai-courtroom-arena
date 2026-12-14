@@ -1,0 +1,4 @@
+claim_id,role,sentence,cited_ids,nli_grounded,nli_hallucinated,human_label
+113,defence,"Yes, the defense provides evidence supporting the claim that angiotensin converting enzyme inhibitors increase the risk for functional renal insufficiency [E3].",E3,True,False,
+148,prosecution,Restoration of chaperone-mediated autophagy in aging liver improves cellular maintenance and hepatic function [E1].,E1,True,False,
+208,judge_explanation,Linkage disequilibrium mapping suggests that common variations in CHEK2 do not significantly increase breast cancer risk [E1].,E1,True,False,
