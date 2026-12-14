@@ -81,3 +81,23 @@ def test_finetune_rejects_empty_examples():
         ft.finetune_nli_lora([])
     with pytest.raises(ValueError, match="must not be empty"):
         ft.finetune_llm_lora([])
+
+
+def test_split_train_val_claims_is_disjoint_and_excludes_unlabeled():
+    """Verify train/val split is deterministic, disjoint, and only uses labeled claims."""
+    claims = [
+        {"claim_id": f"s{i}", "claim": f"Sup {i}", "gold_label": "SUPPORTED", "gold_doc_ids": ["1"]}
+        for i in range(6)
+    ] + [
+        {"claim_id": f"c{i}", "claim": f"Con {i}", "gold_label": "CONTRADICTED", "gold_doc_ids": ["2"]}
+        for i in range(4)
+    ] + [
+        {"claim_id": "u1", "claim": "Unlabeled", "gold_label": None, "gold_doc_ids": []}
+    ]
+    tr, va = ft.split_train_val_claims(claims, val_ratio=0.2, seed=42)
+    tr_ids = {c["claim_id"] for c in tr}
+    va_ids = {c["claim_id"] for c in va}
+    assert tr_ids.isdisjoint(va_ids)
+    assert "u1" not in tr_ids and "u1" not in va_ids
+    assert len(tr_ids) + len(va_ids) == 10
+    assert len(va_ids) >= 2

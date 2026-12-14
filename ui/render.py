@@ -173,7 +173,21 @@ def _format_citation_chips(text, valid_ids):
 
 
 def render_arguments_html(arguments, valid_ids):
-    """Render Prosecution (burgundy) and Defence (blue) cards."""
+    """Render sequential courtroom turns (or Prosecution/Defence cards) with citation chips."""
+    turns = arguments.get("turns") if isinstance(arguments, dict) else None
+    if isinstance(turns, list) and turns:
+        cards = []
+        for t in turns:
+            if t.get("role") == "judge":
+                continue
+            is_pros = t.get("role") == "pros"
+            card_cls = "arg-card arg-prosecution" if is_pros else "arg-card arg-defence"
+            badge_cls = "arg-badge-pros" if is_pros else "arg-badge-def"
+            speaker = esc(t.get("speaker") or ("PROSECUTION" if is_pros else "DEFENCE"))
+            body = _format_citation_chips(t.get("text", ""), valid_ids)
+            cards.append(f'<div class="{card_cls}"><div class="{badge_cls}">{speaker}</div><div>{body}</div></div>')
+        return "\n".join(cards)
+
     pros = _format_citation_chips(arguments.get("prosecution", ""), valid_ids)
     defn = _format_citation_chips(arguments.get("defence", ""), valid_ids)
     return (

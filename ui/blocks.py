@@ -119,6 +119,8 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 yield _trial_payload(
                     stages_html=render.render_stages([]),
                     case_header_html='<div class="banner-warn">The court needs a claim to hear.</div>',
+                    stage_html=render.render_anime_stage_html(),
+                    record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -127,6 +129,8 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 yield _trial_payload(
                     stages_html=render.render_stages([]),
                     case_header_html=f'<div class="banner-warn">Claim exceeds the {max_chars}-character limit ({len(claim)} chars).</div>',
+                    stage_html=render.render_anime_stage_html(),
+                    record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -136,6 +140,8 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 yield _trial_payload(
                     stages_html=render.render_stages([]),
                     case_header_html=f'<div class="banner-warn">{render.esc(status["error"])}</div>',
+                    stage_html=render.render_anime_stage_html(),
+                    record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -145,6 +151,7 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
             yield _trial_payload(
                 stages_html=render.render_stages(done),
                 case_header_html=render.render_case_header(claim, "In progress…", cfg_summary),
+                stage_html=render.render_anime_stage_html(),
                 record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
                 is_running=True,
             ), True
@@ -160,13 +167,15 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                     stages_html=render.render_stages(done),
                     case_header_html=render.render_case_header(claim, "Exhibits retrieved", cfg_summary),
                     exhibits_html=ex_html,
-                    record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
+                    record_html=render.render_court_record_html(cfg, {"retrieval_ms": ret_ms}, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=True,
                 ), True
             except Exception as exc:
                 yield _trial_payload(
                     stages_html=render.render_stages(done, failed_key="retrieved"),
                     case_header_html=f'<div class="banner-warn">Retrieval failed ({render.esc(type(exc).__name__)}).</div>',
+                    stage_html=render.render_anime_stage_html(),
+                    record_html=render.render_court_record_html(cfg, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -178,6 +187,9 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 yield _trial_payload(
                     stages_html=render.render_stages(done, failed_key="weighed"),
                     case_header_html=f'<div class="banner-warn">Evidence weighing failed ({render.esc(type(exc).__name__)}).</div>',
+                    stage_html=render.render_anime_stage_html(),
+                    exhibits_html=ex_html,
+                    record_html=render.render_court_record_html(cfg, {"retrieval_ms": ret_ms}, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -206,11 +218,38 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 return
 
             try:
-                gen_info = pipeline.generate(claim, exhibits, verdict_info["verdict"])
+                gen_info = pipeline.generate_sequential(claim, exhibits, verdict_info["verdict"])
                 if gen_info["error"]:
+                    total_ms = (time.perf_counter() - t0) * 1000.0
+                    gold = pipeline.get_gold_label(claim)
+                    err_res = {
+                        "claim": claim,
+                        "exhibits": exhibits,
+                        "verdict": verdict_info["verdict"],
+                        "arguments": {"prosecution": "", "defence": "", "judge_explanation": ""},
+                        "generation_path": gen_info["generation_path"],
+                        "parse_status": gen_info["parse_status"],
+                        "removed_count": None,
+                        "removed_ids": [],
+                        "tokens": gen_info["tokens"],
+                        "tokens_per_sec": gen_info["tokens_per_sec"],
+                        "retrieval_ms": ret_ms,
+                        "generation_ms": (gen_info["gen_seconds"] * 1000.0) if gen_info["gen_seconds"] else None,
+                        "total_ms": total_ms,
+                    }
                     yield _trial_payload(
                         stages_html=render.render_stages(done, failed_key="prepared"),
                         case_header_html=f'<div class="banner-warn">{render.esc(gen_info["error"])}</div>',
+                        stage_html=render.render_anime_stage_html(verdict_info["verdict"]),
+                        exhibits_html=ex_html,
+                        judges_html=render.render_judges_bench_html(
+                            verdict_info["verdict"],
+                            "",
+                            set(),
+                            custom_note=f"Evidence weighed ({verdict_info['verdict']}), but argument generation failed: {gen_info['error']}",
+                        ),
+                        gold_html=render.render_dataset_label_html(gold),
+                        record_html=render.render_court_record_html(cfg, err_res, retriever_mode=retriever_mode, is_rerun=is_rerun),
                         is_running=False,
                     ), False
                     return
@@ -218,9 +257,33 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 cit_info = pipeline.check_citations(gen_info, exhibits)
                 done.append("delivered")
             except Exception as exc:
+                total_ms = (time.perf_counter() - t0) * 1000.0
+                gold = pipeline.get_gold_label(claim)
+                err_res = {
+                    "claim": claim,
+                    "exhibits": exhibits,
+                    "verdict": verdict_info["verdict"],
+                    "generation_path": "unavailable",
+                    "parse_status": f"error ({type(exc).__name__})",
+                    "removed_count": None,
+                    "retrieval_ms": ret_ms,
+                    "generation_ms": None,
+                    "total_ms": total_ms,
+                    "tokens_per_sec": None,
+                }
                 yield _trial_payload(
                     stages_html=render.render_stages(done, failed_key="prepared"),
                     case_header_html=f'<div class="banner-warn">Argument generation failed ({render.esc(type(exc).__name__)}).</div>',
+                    stage_html=render.render_anime_stage_html(verdict_info["verdict"]),
+                    exhibits_html=ex_html,
+                    judges_html=render.render_judges_bench_html(
+                        verdict_info["verdict"],
+                        "",
+                        set(),
+                        custom_note=f"Evidence weighed ({verdict_info['verdict']}), but argument generation failed ({type(exc).__name__}).",
+                    ),
+                    gold_html=render.render_dataset_label_html(gold),
+                    record_html=render.render_court_record_html(cfg, err_res, retriever_mode=retriever_mode, is_rerun=is_rerun),
                     is_running=False,
                 ), False
                 return
@@ -238,35 +301,38 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 "total_ms": total_ms,
             }
             gold = pipeline.get_gold_label(claim)
+            seq_turns = cit_info["arguments"].get("turns") or [
+                {"role": "pros", "speaker": "PROSECUTION", "text": cit_info["arguments"]["prosecution"]},
+                {"role": "def", "speaker": "DEFENCE", "text": cit_info["arguments"]["defence"]},
+                {"role": "judge", "speaker": f"JUDGE'S BENCH ({verdict_info['verdict']})", "text": cit_info["arguments"]["judge_explanation"]},
+            ]
             turns = [
-                {"role": "pros", "label": "PROSECUTION", "text": cit_info["arguments"]["prosecution"]},
-                {"role": "def", "label": "DEFENCE", "text": cit_info["arguments"]["defence"]},
-                {"role": "judge", "label": f"JUDGE'S BENCH ({verdict_info['verdict']})", "text": cit_info["arguments"]["judge_explanation"]},
+                {"role": t["role"], "label": t.get("speaker") or t.get("label", ""), "text": t["text"]}
+                for t in seq_turns
             ]
             cited_set = set(cit_info["kept_citations"])
             focus_ex = next((e for e in exhibits if e["exhibit_id"] in cited_set), exhibits[0])
+            debate_scenes = [
+                {
+                    "kind": "pros" if t["role"] == "pros" else "def",
+                    "tag": f"TURN {idx+1} — {t.get('speaker', '')}",
+                    "speaker": t.get("speaker", ""),
+                    "text": t["text"],
+                }
+                for idx, t in enumerate(seq_turns)
+                if t["role"] != "judge"
+            ]
             show_scenes = [
                 {
                     "kind": "judge",
-                    "tag": "SCENE 1 / 6 — COURT IN SESSION",
+                    "tag": "COURT IN SESSION",
                     "speaker": "THE JUDGE",
                     "text": f'Order in the court. We are hearing the claim: "{claim}"',
                 },
-                {
-                    "kind": "pros",
-                    "tag": "SCENE 2 / 6 — THE PROSECUTION",
-                    "speaker": "PROSECUTION",
-                    "text": cit_info["arguments"]["prosecution"],
-                },
-                {
-                    "kind": "def",
-                    "tag": "SCENE 3 / 6 — THE DEFENCE",
-                    "speaker": "DEFENCE",
-                    "text": cit_info["arguments"]["defence"],
-                },
+                *debate_scenes,
                 {
                     "kind": "evidence",
-                    "tag": "SCENE 4 / 6 — EVIDENCE DESK",
+                    "tag": "EVIDENCE DESK",
                     "speaker": f"EXHIBIT {focus_ex['exhibit_id']} (doc_id={focus_ex['doc_id']})",
                     "exhibit_id": focus_ex["exhibit_id"],
                     "doc_id": focus_ex["doc_id"],
@@ -275,13 +341,13 @@ def create_blocks(resources=None, config_path="configs/demo.yaml"):
                 },
                 {
                     "kind": "judge_think",
-                    "tag": "SCENE 5 / 6 — DELIBERATION",
+                    "tag": "DELIBERATION",
                     "speaker": "THE JUDGE",
                     "text": f"Weighing retrieved exhibits with NLI threshold {verdict_info['threshold']}...",
                 },
                 {
                     "kind": "judge_verdict",
-                    "tag": "SCENE 6 / 6 — VERDICT DELIVERED",
+                    "tag": "VERDICT DELIVERED",
                     "speaker": f"JUDGE'S VERDICT: {verdict_info['verdict']}",
                     "verdict": verdict_info["verdict"],
                     "text": cit_info["arguments"]["judge_explanation"],

@@ -214,6 +214,22 @@ def generate(claim, exhibits, verdict, resources=None):
     }
 
 
+def generate_sequential(claim, exhibits, verdict, resources=None):
+    """Generate 5-turn sequential courtroom debate (Defence Open -> Pros Resp -> Def Rebuttal -> Pros Counter -> Judge)."""
+    res = get_resources(resources)
+    status = _build_status(res)
+    if not status["loaded"]:
+        raise RuntimeError(status["error"])
+    out = cr.generate_sequential_courtroom(
+        claim,
+        verdict,
+        exhibits,
+        res["llm_bundle"],
+        nli_bundle=res.get("nli_bundle"),
+    )
+    return out
+
+
 def check_citations(arguments, exhibits, resources=None):
     """Apply NLI grounding gate and check_citations from courtroom.py."""
     res = get_resources(resources)
@@ -224,18 +240,42 @@ def check_citations(arguments, exhibits, resources=None):
     removed_ids = []
     removed_count = 0
 
-    for role in ("prosecution", "defence", "judge_explanation"):
-        txt = str(arguments.get(role, ""))
-        if nli_bundle is not None and exhibits:
-            txt = cr._ground_with_nli_gate(txt, exhibits, nli_bundle)
-        raw_cits = re.findall(r"\[(E\d+)\]", txt)
-        removed_count += sum(1 for c in raw_cits if c not in valid_ids)
-        cleaned, bad = cr.check_citations(txt, valid_ids)
-        cleaned_args[role] = cleaned
-        removed_ids.extend(bad)
-        for c in re.findall(r"\[(E\d+)\]", cleaned):
-            if c in valid_ids:
-                kept.add(c)
+    if isinstance(arguments.get("turns"), list):
+        cleaned_turns = []
+        for turn in arguments["turns"]:
+            txt = str(turn.get("text", ""))
+            raw_cits = re.findall(r"\[(E\d+)\]", txt)
+            removed_count += sum(1 for c in raw_cits if c not in valid_ids)
+            cleaned, bad = cr.check_citations(txt, valid_ids)
+            removed_ids.extend(bad)
+            for c in re.findall(r"\[(E\d+)\]", cleaned):
+                if c in valid_ids:
+                    kept.add(c)
+            cleaned_turns.append({**turn, "text": cleaned})
+
+        def _combine_role(role_key):
+            parts = [t["text"] for t in cleaned_turns if t.get("role") == role_key and "no exhibit supports" not in t["text"].lower()]
+            return " ".join(parts) if parts else "No exhibit supports this side."
+
+        cleaned_args = {
+            "turns": cleaned_turns,
+            "prosecution": _combine_role("pros"),
+            "defence": _combine_role("def"),
+            "judge_explanation": cleaned_turns[-1]["text"] if cleaned_turns else "",
+        }
+    else:
+        for role in ("prosecution", "defence", "judge_explanation"):
+            txt = str(arguments.get(role, ""))
+            if nli_bundle is not None and exhibits:
+                txt = cr._ground_with_nli_gate(txt, exhibits, nli_bundle)
+            raw_cits = re.findall(r"\[(E\d+)\]", txt)
+            removed_count += sum(1 for c in raw_cits if c not in valid_ids)
+            cleaned, bad = cr.check_citations(txt, valid_ids)
+            cleaned_args[role] = cleaned
+            removed_ids.extend(bad)
+            for c in re.findall(r"\[(E\d+)\]", cleaned):
+                if c in valid_ids:
+                    kept.add(c)
 
     return {
         "arguments": cleaned_args,

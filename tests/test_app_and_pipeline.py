@@ -160,3 +160,158 @@ def test_squad_tab_paths(monkeypatch):
     )
     assert ok_res["error"] is None
     assert ok_res["answer"] == ""
+
+
+def test_parse_courtroom_json_rescues_truncated_and_trailing_braces():
+    """Verify truncated JSON from max_new_tokens cutoff is rescued, while prose still fails."""
+    trunc = '{"prosecution": "Fact A [E1].", "defence": "No exhibit supports this side.", "judge_explanation": "Fact A [E1].'
+    parsed, err = cr.parse_courtroom_json(trunc)
+    assert err is None
+    assert parsed == {
+        "prosecution": "Fact A [E1].",
+        "defence": "No exhibit supports this side.",
+        "judge_explanation": "Fact A [E1].",
+    }
+
+    trailing = '{"prosecution": "A [E1].", "defence": "B [E2].", "judge_explanation": "C [E1]."} Note: {extra}'
+    parsed2, err2 = cr.parse_courtroom_json(trailing)
+    assert err2 is None
+    assert parsed2["prosecution"] == "A [E1]."
+
+    parsed3, err3 = cr.parse_courtroom_json("No braces here at all.")
+    assert parsed3 is None
+    assert err3 == "generation failed: no JSON object found in model output"
+
+
+def test_ui_bridge_resets_stage_and_populates_record_on_generation_failure(monkeypatch):
+    """MOCK: On generation failure, UI payload resets stage_html, keeps exhibits/verdict, and populates Court Record."""
+    import json
+    from ui import blocks
+
+    monkeypatch.setattr(pipeline, "load_resources", lambda *a, **kw: {"loaded": True})
+    monkeypatch.setattr(
+        pipeline,
+        "retrieve",
+        lambda *a, **kw: [{"exhibit_id": "E1", "doc_id": "42", "title": "Study", "passage": "CCL19 text.", "text": "CCL19 text.", "score": 0.9, "score_type": "mock"}],
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "judge",
+        lambda *a, **kw: {"verdict": "CONTRADICTED", "max_ent": 0.1, "max_con": 0.88, "nli_scores": [(0.1, 0.88)], "threshold": 0.5, "reason": None},
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "generate_sequential",
+        lambda *a, **kw: {
+            "turns": [],
+            "prosecution": "",
+            "defence": "",
+            "judge_explanation": "",
+            "generation_path": "unavailable",
+            "parse_status": "generation failed: no JSON object found in model output",
+            "tokens": 12,
+            "gen_seconds": 0.25,
+            "tokens_per_sec": 48.0,
+            "error": "generation failed: no JSON object found in model output",
+        },
+    )
+    monkeypatch.setattr(pipeline, "get_gold_label", lambda *a, **kw: "CONTRADICTED")
+
+    demo = blocks.create_blocks()
+    # Find the bridge click handler registered on #bridge-trigger
+    bridge_fn = next(
+        dep.fn for dep in demo.fns.values()
+        if getattr(dep, "fn", None) and dep.fn.__name__ == "_handle_bridge"
+    )
+    outputs = list(bridge_fn(json.dumps({"action": "run_trial", "claim": "CCL19 is absent within dLNs.", "retriever": "C_Hybrid_RRF", "is_rerun": False}), False))
+    last_payload = json.loads(outputs[-1][0])
+
+    assert last_payload["stage_html"]  # Must reset stale transcript/stage from previous run
+    assert "CONTRADICTED" in last_payload["stage_html"]
+    assert "DNA methylation" not in last_payload["stage_html"]
+    assert "CCL19 text." in last_payload["exhibits_html"]
+    assert "CONTRADICTED" in last_payload["judges_html"]
+    assert "unavailable" in last_payload["record_html"]
+    assert "48.0 tok/s (12 tok)" in last_payload["record_html"]
+    assert "250.0 ms" in last_payload["record_html"]
+
+
+def test_sequential_5_turn_courtroom_debate(monkeypatch):
+    """MOCK: Verify 5 sequential turns (Defence Open -> Pros Resp -> Def Rebuttal -> Pros Counter -> Judge)."""
+    seen_roles = []
+    seen_histories = []
+
+    def fake_turn(turn_role, claim, exhibits, llm_bundle, history=None, verdict=None, max_new_tokens=72):
+        seen_roles.append(turn_role)
+        seen_histories.append(list(history or []))
+        if turn_role == "defence_opening":
+            return "Claim lacks direct mechanism [E1].", 8, 0.1
+        if turn_role == "prosecution_response":
+            return "Exhibit shows positive effect [E1].", 8, 0.1
+        if turn_role == "defence_rebuttal":
+            return "No exhibit supports this side.", 6, 0.1
+        if turn_role == "prosecution_counter":
+            return "Data confirms effect [E1].", 7, 0.1
+        return "Supported by evidence [E1].", 7, 0.1
+
+    monkeypatch.setattr(cr, "generate_turn_text", fake_turn)
+    exhibits = [{"exhibit_id": "E1", "doc_id": "1", "text": "Positive effect observed."}]
+    out = cr.generate_sequential_courtroom("Test claim", "SUPPORTED", exhibits, llm_bundle={})
+
+    assert seen_roles == [
+        "defence_opening",
+        "prosecution_response",
+        "defence_rebuttal",
+        "prosecution_counter",
+        "judge_verdict",
+    ]
+    assert len(seen_histories[0]) == 0
+    assert len(seen_histories[4]) == 4
+    assert out["generation_path"] == "llm_sequential"
+    assert len(out["turns"]) == 5
+
+
+def test_eval_courtroom_grounding_detailed_breakdown(monkeypatch, tmp_path):
+    """MOCK: Verify grounding eval reports sentences, rejected, abstentions, errors, coverage, and independent eval."""
+    claims = [
+        {"claim_id": "1", "claim": "Claim A"},
+        {"claim_id": "2", "claim": "Claim B"},
+    ]
+    exhibits = [{"exhibit_id": "E1", "doc_id": "10", "text": "Evidence sentence."}]
+
+    def fake_run(claim, ex, nli_b, llm_b):
+        if claim == "Claim B":
+            return {"error": "generation failed: timeout"}
+        return {
+            "error": None,
+            "arguments": {
+                "prosecution": "Supported fact [E1].",
+                "defence": "No exhibit supports this side.",
+                "judge_explanation": "Unentailed claim [E1].",
+            },
+        }
+
+    monkeypatch.setattr(cr, "run_courtroom_case", fake_run)
+    monkeypatch.setattr(
+        cr,
+        "score_nli_pairs",
+        lambda premises, hyp, bundle: [(0.9, 0.05) if "Supported" in hyp else (0.1, 0.2)] * len(premises),
+    )
+
+    out = cr.eval_courtroom_grounding(
+        claims,
+        lambda q: exhibits,
+        nli_bundle={},
+        llm_bundle={},
+        csv_path=str(tmp_path / "review.csv"),
+        eval_nli_bundle={"independent": True},
+    )
+    assert out["independent_evaluator"] is True
+    assert out["total_generated_sentences"] == 3
+    assert out["abstentions"] == 1
+    assert out["n_sentences"] == 2
+    assert out["grounded_sentences"] == 1
+    assert out["rejected_sentences"] == 1
+    assert out["generation_errors"] == 1
+    assert out["answer_coverage"] == pytest.approx(0.5)
+    assert out["successful_argument_generation_rate"] == pytest.approx(0.5)
