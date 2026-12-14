@@ -27,17 +27,39 @@ retrieval:
 
 nli:
   model: "cross-encoder/nli-deberta-v3-base"
+  lora_path: "results/nli_lora"
   threshold: 0.5
   abstain: true
   max_length: 512
 
 generator:
   model: "Qwen/Qwen2.5-0.5B-Instruct"
+  lora_path: "results/llm_lora"
   attn_implementation: "sdpa"
   do_sample: false
   max_new_tokens: 140
   use_cache: true
   timing_boundary: "model.generate() only (excludes prompt formatting, tokenization, and decode)"
+
+finetune:
+  nli:
+    epochs: 2
+    batch_size: 8
+    lr: 2.0e-4
+    lora_r: 8
+    lora_alpha: 16
+    lora_dropout: 0.05
+    max_length: 256
+  llm:
+    epochs: 2
+    batch_size: 2
+    grad_accum: 4
+    lr: 2.0e-4
+    lora_r: 8
+    lora_alpha: 16
+    lora_dropout: 0.05
+    max_length: 512
+    max_examples: 200
 
 qa_reader:
   model: "deepset/roberta-base-squad2"

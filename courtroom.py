@@ -211,17 +211,33 @@ def retrieve_hybrid(query, chunks, bm25, embedder, faiss_index, top_k=5, reranke
     return cands[:top_k]
 
 
-def load_nli_model(model_name="cross-encoder/nli-deberta-v3-base"):
-    """Load NLI cross-encoder and resolve entailment/contradiction label indices."""
+def _maybe_load_peft_adapter(model, lora_path):
+    """Wrap a base model with a saved PEFT LoRA adapter if lora_path exists."""
+    if lora_path and os.path.isdir(lora_path):
+        from peft import PeftModel
+        return PeftModel.from_pretrained(model, lora_path)
+    return model
+
+
+def load_nli_model(model_name="cross-encoder/nli-deberta-v3-base", lora_path=None):
+    """Load NLI cross-encoder (with optional LoRA adapter) and resolve label indices."""
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForSequenceClassification.from_pretrained(model_name).to(device).eval()
+    model = AutoModelForSequenceClassification.from_pretrained(model_name)
+    model = _maybe_load_peft_adapter(model, lora_path).to(device).eval()
     id2lbl = {int(k): v.lower() for k, v in model.config.id2label.items()}
     ent_idx = next(i for i, v in id2lbl.items() if "entail" in v)
     con_idx = next(i for i, v in id2lbl.items() if "contra" in v)
-    return {"tokenizer": tok, "model": model, "device": device, "ent_idx": ent_idx, "con_idx": con_idx}
+    return {
+        "tokenizer": tok,
+        "model": model,
+        "device": device,
+        "ent_idx": ent_idx,
+        "con_idx": con_idx,
+        "lora_loaded": bool(lora_path and os.path.isdir(lora_path)),
+    }
 
 
 def score_nli_pairs(premises, hypothesis, nli_bundle):
@@ -291,15 +307,22 @@ def check_citations(text, valid_ids):
     return cleaned, sorted(set(invalid))
 
 
-def load_llm(model_name="Qwen/Qwen2.5-0.5B-Instruct"):
-    """Load Qwen2.5-0.5B-Instruct with SDPA attention for fast (>=20 tok/s) greedy generation."""
+def load_llm(model_name="Qwen/Qwen2.5-0.5B-Instruct", lora_path=None):
+    """Load Qwen2.5-0.5B-Instruct (with optional LoRA adapter) and SDPA attention."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     dtype = torch.float16 if torch.cuda.is_available() else torch.float32
     tok = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dtype, attn_implementation="sdpa", device_map="auto" if torch.cuda.is_available() else None)
+    model = _maybe_load_peft_adapter(model, lora_path)
     model.eval()
-    return {"tokenizer": tok, "model": model, "dtype": str(dtype).replace("torch.", ""), "model_name": model_name}
+    return {
+        "tokenizer": tok,
+        "model": model,
+        "dtype": str(dtype).replace("torch.", ""),
+        "model_name": model_name,
+        "lora_loaded": bool(lora_path and os.path.isdir(lora_path)),
+    }
 
 
 def generate_courtroom_text(claim, verdict, exhibits, llm_bundle, max_new_tokens=140):

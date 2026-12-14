@@ -9,3 +9,4 @@ gradio==6.33.0
 pyyaml
 psutil
 accelerate
+peft

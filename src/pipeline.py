@@ -67,8 +67,8 @@ def load_resources(resources=None, load_from_disk=False, config=None):
         embedder = SentenceTransformer(cfg["retrieval"]["dense_model"])
         sf_faiss = faiss.read_index(os.path.join(out_dir, "sf.faiss"))
         reranker = cr.load_reranker(cfg["retrieval"]["reranker_model"])
-        nli_bundle = cr.load_nli_model(cfg["nli"]["model"])
-        llm_bundle = cr.load_llm(cfg["generator"]["model"])
+        nli_bundle = cr.load_nli_model(cfg["nli"]["model"], lora_path=cfg["nli"].get("lora_path"))
+        llm_bundle = cr.load_llm(cfg["generator"]["model"], lora_path=cfg["generator"].get("lora_path"))
 
         sq_chunks, sq_qa, sq_bm25, sq_faiss, qa_reader = None, None, None, None, None
         if os.path.exists(os.path.join(out_dir, "sq_bm25.pkl")) and os.path.exists(os.path.join(out_dir, "sq.faiss")):
