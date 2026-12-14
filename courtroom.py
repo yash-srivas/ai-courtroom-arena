@@ -372,7 +372,7 @@ def generate_courtroom_text(claim, verdict, exhibits, llm_bundle, max_new_tokens
     inputs = tok(text_in, return_tensors="pt").to(model.device)
     t0 = time.perf_counter()
     with torch.inference_mode():
-        out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, use_cache=True, pad_token_id=tok.eos_token_id)
+        out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, repetition_penalty=1.15, use_cache=True, pad_token_id=tok.eos_token_id)
     elapsed = max(time.perf_counter() - t0, 1e-6)
     gen_ids = out[0][inputs["input_ids"].shape[1]:]
     return prefix + tok.decode(gen_ids, skip_special_tokens=True), int(len(gen_ids)), elapsed
@@ -389,32 +389,27 @@ def build_turn_prompt(turn_role, claim, exhibits, history=None, verdict=None):
     role_instructions = {
         "defence_opening": (
             "You are DEFENCE counsel delivering an assertive opening statement in court. "
-            "Challenge the claim or highlight limitations/contradictions using ONLY facts from the exhibits below, citing [E1]..[E5]. "
-            "Write 1-2 punchy courtroom sentences (e.g., 'Your Honor, the evidence undermines this claim because ... [E1].'). "
-            'Only if zero exhibits relate to the claim, write: "No exhibit supports this side."'
+            "Challenge the claim by pointing out limitations, missing evidence, or counter-facts in the exhibits, citing [E1]..[E5]. "
+            "Never say 'No exhibit supports this side.' Write 1-2 natural, punchy courtroom sentences addressing the Judge."
         ),
         "prosecution_response": (
-            "You are PROSECUTION counsel on the offensive, pressing the case against the Defence. "
-            "Directly refute the Defence's opening and cite the strongest supporting fact from the exhibits below with [E1]..[E5]. "
-            "Write 1-2 confident courtroom sentences (e.g., 'Your Honor, the Defence overlooks [E1], which shows that ... [E1].'). "
-            'Only if zero exhibits support or relate to the claim, write: "No exhibit supports this side."'
+            "You are PROSECUTION counsel on the offensive, directly answering the Defence's opening. "
+            "Refute the Defence's point by name and cite a concrete fact from the exhibits with [E1]..[E5]. "
+            "Never say 'No exhibit supports this side.' Write 1-2 confident courtroom sentences."
         ),
         "defence_rebuttal": (
-            "You are DEFENCE counsel delivering a sharp rebuttal to the Prosecution. "
-            "Directly counter the Prosecution's point using facts from the exhibits below with [E1]..[E5]. "
-            "Write 1-2 focused courtroom sentences. "
-            'Only if zero exhibits support the defence rebuttal, write: "No exhibit supports this side."'
+            "You are DEFENCE counsel delivering a sharp rebuttal to what the Prosecution just argued. "
+            "Directly address Prosecution's argument and press why the exhibits [E1]..[E5] still fall short or contradict the claim. "
+            "Never say 'No exhibit supports this side.' Write 1-2 focused courtroom sentences."
         ),
         "prosecution_counter": (
-            "You are PROSECUTION counsel delivering a decisive closing counter-argument. "
-            "Drive home why the exhibits establish the claim or refute the Defence's rebuttal, citing [E1]..[E5]. "
-            "Write 1-2 forceful courtroom sentences. "
-            'Only if zero exhibits support the prosecution counter, write: "No exhibit supports this side."'
+            "You are PROSECUTION counsel delivering a decisive closing counter-argument to the Defence's rebuttal. "
+            "Directly dismantle the Defence's rebuttal using a specific exhibit [E1]..[E5] not yet emphasized. "
+            "Never say 'No exhibit supports this side.' Write 1-2 forceful courtroom sentences."
         ),
         "judge_verdict": (
-            f"You are THE JUDGE delivering the final evidence-based verdict ({verdict}). "
-            "Write 1-2 authoritative sentences explaining why the retrieved exhibits lead to this verdict, citing [E1]..[E5]. "
-            'If the exhibits do not establish the claim either way, write: "No exhibit supports this side."'
+            f"You are THE JUDGE weighing both sides and delivering the final verdict ({verdict}). "
+            "Summarize how the Prosecution and Defence arguments stand against the exhibits [E1]..[E5] and state the final reasoning in 1-2 authoritative sentences."
         ),
     }
     instr = role_instructions[turn_role]
@@ -437,7 +432,7 @@ def generate_turn_text(turn_role, claim, exhibits, llm_bundle, history=None, ver
     inputs = tok(text_in, return_tensors="pt").to(model.device)
     t0 = time.perf_counter()
     with torch.inference_mode():
-        out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, use_cache=True, pad_token_id=tok.eos_token_id)
+        out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, repetition_penalty=1.15, use_cache=True, pad_token_id=tok.eos_token_id)
     elapsed = max(time.perf_counter() - t0, 1e-6)
     gen_ids = out[0][inputs["input_ids"].shape[1]:]
     raw = tok.decode(gen_ids, skip_special_tokens=True).strip()
@@ -469,9 +464,15 @@ def generate_sequential_courtroom(claim, verdict, exhibits, llm_bundle, nli_bund
         )
         total_tok += n_tok
         total_sec += sec
-        txt = raw or "No exhibit supports this side."
-        if nli_bundle is not None and exhibits:
-            txt = _ground_with_nli_gate(txt, exhibits, nli_bundle)
+        txt = _normalize_citation_tags(raw or "")
+        if not txt and exhibits:
+            txt = f"Based on [E1], {exhibits[0]['text']}"
+        if nli_bundle is not None and exhibits and not re.search(r"\[E\d+\]", txt):
+            # Attach the highest-entailing exhibit if the model forgot an [E#] tag, without deleting critiques.
+            hyp = _strip_rhetoric_for_nli(txt)
+            scores = score_nli_pairs([e["text"] for e in exhibits], hyp, nli_bundle)
+            best_i = max(range(len(scores)), key=lambda i: scores[i][0])
+            txt = f"{txt.rstrip('.')} [E{best_i+1}]."
         txt, bad = check_citations(txt, valid_ids)
         invalid_all.extend(bad)
         item = {
