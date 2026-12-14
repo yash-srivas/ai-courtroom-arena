@@ -16,3 +16,9 @@ venv/
 # Large binary index & pickle artifacts
 *.faiss
 *.pkl
+
+# Local run outputs, staging snapshots, and legacy backups
+kaggle_outputs*/
+kaggle_sync/
+legacy/
+results/

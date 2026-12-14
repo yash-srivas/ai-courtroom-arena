@@ -1,2 +1,0 @@
-case_id,error_category,claim_or_question,predicted,gold,notes
-example_1,retrieval_miss | wrong_verdict | unsupported_statement | bad_citation | format_failure,,,,
