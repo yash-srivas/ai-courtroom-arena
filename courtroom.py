@@ -388,29 +388,33 @@ def build_turn_prompt(turn_role, claim, exhibits, history=None, verdict=None):
         ) + "\n"
     role_instructions = {
         "defence_opening": (
-            "You are DEFENCE counsel giving an opening statement. "
-            "Write ONE concise factual sentence challenging or questioning the claim using ONLY the exhibits below, ending with [E1]..[E5]. "
-            'If no exhibit supports the defence, write exactly: "No exhibit supports this side."'
+            "You are DEFENCE counsel delivering an assertive opening statement in court. "
+            "Challenge the claim or highlight limitations/contradictions using ONLY facts from the exhibits below, citing [E1]..[E5]. "
+            "Write 1-2 punchy courtroom sentences (e.g., 'Your Honor, the evidence undermines this claim because ... [E1].'). "
+            'Only if zero exhibits relate to the claim, write: "No exhibit supports this side."'
         ),
         "prosecution_response": (
-            "You are PROSECUTION counsel responding to the Defence opening. "
-            "Write ONE concise factual sentence supporting the claim using ONLY the exhibits below, ending with [E1]..[E5]. "
-            'If no exhibit supports the prosecution, write exactly: "No exhibit supports this side."'
+            "You are PROSECUTION counsel on the offensive, pressing the case against the Defence. "
+            "Directly refute the Defence's opening and cite the strongest supporting fact from the exhibits below with [E1]..[E5]. "
+            "Write 1-2 confident courtroom sentences (e.g., 'Your Honor, the Defence overlooks [E1], which shows that ... [E1].'). "
+            'Only if zero exhibits support or relate to the claim, write: "No exhibit supports this side."'
         ),
         "defence_rebuttal": (
-            "You are DEFENCE counsel delivering a rebuttal to the Prosecution response. "
-            "Address the Prosecution's point in ONE concise factual sentence using ONLY the exhibits below, ending with [E1]..[E5]. "
-            'If no exhibit supports the defence rebuttal, write exactly: "No exhibit supports this side."'
+            "You are DEFENCE counsel delivering a sharp rebuttal to the Prosecution. "
+            "Directly counter the Prosecution's point using facts from the exhibits below with [E1]..[E5]. "
+            "Write 1-2 focused courtroom sentences. "
+            'Only if zero exhibits support the defence rebuttal, write: "No exhibit supports this side."'
         ),
         "prosecution_counter": (
-            "You are PROSECUTION counsel delivering a counter-argument to the Defence rebuttal. "
-            "Write ONE concise factual sentence countering the Defence using ONLY the exhibits below, ending with [E1]..[E5]. "
-            'If no exhibit supports the prosecution counter, write exactly: "No exhibit supports this side."'
+            "You are PROSECUTION counsel delivering a decisive closing counter-argument. "
+            "Drive home why the exhibits establish the claim or refute the Defence's rebuttal, citing [E1]..[E5]. "
+            "Write 1-2 forceful courtroom sentences. "
+            'Only if zero exhibits support the prosecution counter, write: "No exhibit supports this side."'
         ),
         "judge_verdict": (
             f"You are THE JUDGE delivering the final evidence-based verdict ({verdict}). "
-            "Write ONE concise factual sentence explaining why the retrieved exhibits lead to this verdict, ending with [E1]..[E5]. "
-            'If the exhibits do not establish the claim either way, write exactly: "No exhibit supports this side."'
+            "Write 1-2 authoritative sentences explaining why the retrieved exhibits lead to this verdict, citing [E1]..[E5]. "
+            'If the exhibits do not establish the claim either way, write: "No exhibit supports this side."'
         ),
     }
     instr = role_instructions[turn_role]
@@ -419,11 +423,11 @@ def build_turn_prompt(turn_role, claim, exhibits, history=None, verdict=None):
         f'Claim: "{claim}"\n'
         f"{hist_lines}"
         f"Exhibits:\n{ex_lines}\n"
-        "Respond with ONLY that single sentence."
+        "Respond with ONLY your courtroom statement."
     )
 
 
-def generate_turn_text(turn_role, claim, exhibits, llm_bundle, history=None, verdict=None, max_new_tokens=72):
+def generate_turn_text(turn_role, claim, exhibits, llm_bundle, history=None, verdict=None, max_new_tokens=96):
     """Generate a single sequential courtroom turn via model.generate()."""
     import torch
     tok, model = llm_bundle["tokenizer"], llm_bundle["model"]
@@ -506,6 +510,20 @@ def _normalize_citation_tags(text):
     return re.sub(r"\[(E\d+(?:\s*,\s*E\d+)+)\]", lambda m: ", ".join(f"[{x.strip()}]" for x in m.group(1).split(",")), text)
 
 
+def _strip_rhetoric_for_nli(sent):
+    """Strip conversational courtroom framing so NLI checks the factual core against exhibits."""
+    hyp = re.sub(r"\s*\[E\d+\]", "", sent).strip()
+    hyp = re.sub(
+        r"^(?:Your Honor,?\s*|In rebuttal,?\s*|Contrary to (?:the )?(?:Defence|Prosecution),?\s*|"
+        r"(?:The )?(?:Prosecution|Defence) (?:argues|contends|notes|submits|overlooks|counters) (?:that )?|"
+        r"Exhibit\s+E\d+\s+(?:shows|demonstrates|indicates|reveals)\s+(?:that\s+)?)",
+        "",
+        hyp,
+        flags=re.IGNORECASE,
+    ).strip()
+    return hyp or re.sub(r"\s*\[E\d+\]", "", sent).strip()
+
+
 def _ground_with_nli_gate(text, exhibits, nli_bundle):
     """Verify each sentence against exhibits via NLI, attaching [E#] or abstaining if unentailed."""
     text = _normalize_citation_tags(text)
@@ -515,7 +533,7 @@ def _ground_with_nli_gate(text, exhibits, nli_bundle):
         if any(p in sent.lower() for p in abstain_phrases):
             out_sents.append(sent)
             continue
-        hyp = re.sub(r"\s*\[E\d+\]", "", sent).strip()
+        hyp = _strip_rhetoric_for_nli(sent)
         scores = score_nli_pairs([e["text"] for e in exhibits], hyp, nli_bundle)
         best_i = max(range(len(scores)), key=lambda i: scores[i][0])
         if scores[best_i][0] >= 0.5:
