@@ -214,7 +214,7 @@ def generate(claim, exhibits, verdict, resources=None):
     }
 
 
-def generate_sequential(claim, exhibits, verdict, resources=None):
+def generate_sequential(claim, exhibits, verdict, resources=None, nli_scores=None):
     """Generate 5-turn sequential courtroom debate (Defence Open -> Pros Resp -> Def Rebuttal -> Pros Counter -> Judge)."""
     res = get_resources(resources)
     status = _build_status(res)
@@ -226,28 +226,32 @@ def generate_sequential(claim, exhibits, verdict, resources=None):
         exhibits,
         res["llm_bundle"],
         nli_bundle=res.get("nli_bundle"),
+        nli_scores=nli_scores,
     )
     return out
 
 
 def check_citations(arguments, exhibits, resources=None):
-    """Apply NLI grounding gate and check_citations from courtroom.py."""
+    """Apply per-sentence NLI citation validation and ID checks from courtroom.py."""
     res = get_resources(resources)
     nli_bundle = res["nli_bundle"] if res else None
     valid_ids = {f"E{i+1}" for i in range(len(exhibits))}
     cleaned_args = {}
     kept = set()
-    removed_ids = []
-    removed_count = 0
+    removed_ids = list(arguments.get("invalid_citations") or [])
+    removed_count = int(arguments.get("removed_count") or 0)
 
     if isinstance(arguments.get("turns"), list):
+        already_validated = bool(arguments.get("nli_validated"))
         cleaned_turns = []
         for turn in arguments["turns"]:
             txt = str(turn.get("text", ""))
-            raw_cits = re.findall(r"\[(E\d+)\]", txt)
-            removed_count += sum(1 for c in raw_cits if c not in valid_ids)
-            cleaned, bad = cr.check_citations(txt, valid_ids)
-            removed_ids.extend(bad)
+            if already_validated:
+                cleaned = txt
+            else:
+                cleaned, bad_ids, rem_n = cr.validate_and_clean_citations(txt, exhibits, nli_bundle=nli_bundle, threshold=0.5)
+                removed_count += rem_n
+                removed_ids.extend(bad_ids)
             for c in re.findall(r"\[(E\d+)\]", cleaned):
                 if c in valid_ids:
                     kept.add(c)
