@@ -1150,20 +1150,185 @@ def build_kpi_table(squad_res, scifact_res, grounding_res, speed_res):
     return [{"kpi": r[0], "target": r[1], "measured": r[2], "sample_size": r[3], "status": r[4]} for r in rows]
 
 
+def get_rss_gb():
+    """Return current process resident set size (RSS) in gigabytes."""
+    try:
+        import psutil
+        return psutil.Process(os.getpid()).memory_info().rss / (1024 ** 3)
+    except Exception:
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            pmc = PROCESS_MEMORY_COUNTERS()
+            pmc.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+            h = ctypes.windll.kernel32.GetCurrentProcess()
+            if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb):
+                return pmc.WorkingSetSize / (1024 ** 3)
+        except Exception:
+            pass
+    return 0.0
+
+
+def check_ram_budget(max_gb=6.0, stage=""):
+    """Raise MemoryError with a clear message if process RSS exceeds max_gb."""
+    rss = get_rss_gb()
+    if max_gb and rss > max_gb:
+        raise MemoryError(
+            f"RAM budget exceeded at stage '{stage or 'unknown'}': {rss:.2f} GB > {max_gb:.2f} GB limit. "
+            "Close other apps or run in smoke mode / Colab T4."
+        )
+    return rss
+
+
+def configure_cpu_threads():
+    """Set PyTorch CPU intra-op threads to physical core count for optimal CPU throughput."""
+    try:
+        import torch
+        phys = None
+        try:
+            import psutil
+            phys = psutil.cpu_count(logical=False)
+        except Exception:
+            pass
+        if not phys:
+            phys = max(1, (os.cpu_count() or 4) // 2)
+        torch.set_num_threads(int(phys))
+        return int(phys)
+    except Exception:
+        return None
+
+
+def compute_cache_key(chunks, config_dict=None):
+    """Compute deterministic SHA256 cache key from corpus chunks and config."""
+    import hashlib
+    h = hashlib.sha256()
+    h.update(str(len(chunks)).encode("utf-8"))
+    if chunks:
+        h.update(str(chunks[0].get("chunk_id", "")).encode("utf-8"))
+        h.update(str(chunks[-1].get("chunk_id", "")).encode("utf-8"))
+    h.update(json.dumps(config_dict or {}, sort_keys=True).encode("utf-8"))
+    return h.hexdigest()[:12]
+
+
+def load_or_build_cached_indexes(chunks, cache_dir="results/cache", model_name="BAAI/bge-small-en-v1.5", config_dict=None):
+    """Load or build BM25 + BGE FAISS index + embeddings keyed by corpus+config hash."""
+    import faiss
+    import numpy as np
+    from sentence_transformers import SentenceTransformer
+
+    os.makedirs(cache_dir, exist_ok=True)
+    key = compute_cache_key(chunks, {"model": model_name, **(config_dict or {})})
+    bm25_path = os.path.join(cache_dir, f"bm25_{key}.pkl")
+    faiss_path = os.path.join(cache_dir, f"faiss_{key}.index")
+    emb_path = os.path.join(cache_dir, f"embs_{key}.npy")
+
+    if os.path.exists(bm25_path):
+        bm25 = load_pickle(bm25_path)
+    else:
+        bm25 = build_bm25_index(chunks)
+        save_pickle(bm25_path, bm25)
+
+    embedder = SentenceTransformer(model_name)
+    if os.path.exists(faiss_path):
+        faiss_index = faiss.read_index(faiss_path)
+    elif os.path.exists(emb_path):
+        embs = np.load(emb_path).astype("float32")
+        faiss_index = faiss.IndexFlatIP(embs.shape[1])
+        faiss_index.add(embs)
+        faiss.write_index(faiss_index, faiss_path)
+    else:
+        texts = [c["text"] for c in chunks]
+        embs = embedder.encode(texts, batch_size=64, normalize_embeddings=True, show_progress_bar=True).astype("float32")
+        np.save(emb_path, embs)
+        faiss_index = faiss.IndexFlatIP(embs.shape[1])
+        faiss_index.add(embs)
+        faiss.write_index(faiss_index, faiss_path)
+
+    return bm25, embedder, faiss_index, key
+
+
+def build_smoke_dataset(all_chunks, all_claims, n_claims=30, n_distractors=500, seed=42, force_include_claim=None):
+    """Build stratified 30-claim smoke subset and gold + 500-distractor-doc corpus (seed=42)."""
+    import random
+    rng = random.Random(seed)
+    by_lbl = {"SUPPORTED": [], "CONTRADICTED": [], "NEI": []}
+    for c in all_claims:
+        lbl = c.get("gold_label")
+        if lbl in ("SUPPORTED", "CONTRADICTED"):
+            by_lbl[lbl].append(c)
+        else:
+            by_lbl["NEI"].append(c)
+
+    per_cls = max(1, n_claims // 3)
+    sampled = []
+    seen_ids = set()
+    if force_include_claim:
+        match = next((c for c in all_claims if c["claim"] == force_include_claim), None)
+        if match:
+            sampled.append(match)
+            seen_ids.add(str(match["claim_id"]))
+
+    for k in ("SUPPORTED", "CONTRADICTED", "NEI"):
+        bucket = [c for c in by_lbl[k] if str(c["claim_id"]) not in seen_ids]
+        rng.shuffle(bucket)
+        already = sum(1 for s in sampled if (s.get("gold_label") or "NEI") == k)
+        need = max(0, per_cls - already)
+        for c in bucket[:need]:
+            sampled.append(c)
+            seen_ids.add(str(c["claim_id"]))
+
+    # Top up if n_claims not divisible by 3
+    if len(sampled) < n_claims:
+        rest = [c for c in all_claims if str(c["claim_id"]) not in seen_ids]
+        rng.shuffle(rest)
+        sampled.extend(rest[: n_claims - len(sampled)])
+
+    gold_docs = {str(d) for c in sampled for d in (c.get("gold_doc_ids") or [])}
+    all_doc_ids = sorted({str(ch["doc_id"]) for ch in all_chunks})
+    distractors = [d for d in all_doc_ids if d not in gold_docs]
+    rng.shuffle(distractors)
+    keep_docs = gold_docs | set(distractors[:n_distractors])
+    smoke_chunks = [ch for ch in all_chunks if str(ch["doc_id"]) in keep_docs]
+    return smoke_chunks, sampled
+
+
 class StageProfiler:
-    """Record wall-clock time per pipeline/eval stage and print a clean summary table."""
+    """Record wall-clock time and peak RSS per pipeline/eval stage and print a clean summary table."""
 
     def __init__(self):
         self.records = []
 
-    def record(self, stage, total_seconds, n_items=1):
+    def record(self, stage, total_seconds, n_items=1, rss_gb=None):
         per_ms = (total_seconds * 1000.0) / max(n_items, 1)
-        self.records.append({"stage": stage, "total_s": total_seconds, "per_claim_ms": per_ms, "n": n_items})
+        rss = get_rss_gb() if rss_gb is None else rss_gb
+        self.records.append({"stage": stage, "total_s": total_seconds, "per_claim_ms": per_ms, "n": n_items, "rss_gb": rss})
 
     def format_table(self):
-        lines = [f"{'Stage':<34} | {'Total (s)':>9} | {'Per-Claim (ms)':>14} | {'Items':>6}", "-" * 72]
+        lines = [
+            f"{'Stage':<34} | {'Total (s)':>9} | {'Per-Claim (ms)':>14} | {'Items':>6} | {'RSS (GB)':>8}",
+            "-" * 83,
+        ]
         for r in self.records:
-            lines.append(f"{r['stage']:<34} | {r['total_s']:>9.2f} | {r['per_claim_ms']:>14.1f} | {r['n']:>6}")
+            lines.append(
+                f"{r['stage']:<34} | {r['total_s']:>9.2f} | {r['per_claim_ms']:>14.1f} | {r['n']:>6} | {r['rss_gb']:>8.2f}"
+            )
         return "\n".join(lines)
 
 
@@ -1180,31 +1345,41 @@ def retrieve_cached_all(claims, retrieve_fn, cache_path=None):
     return out
 
 
-def eval_verdicts_cached(claims, cached_exhibits, nli_bundle, abstain=True, threshold=0.5, batch_size=32):
+def eval_verdicts_cached(claims, cached_exhibits, nli_bundle, abstain=True, threshold=0.5, batch_size=32, pair_cache=None):
     """Evaluate NLI verdicts using pre-retrieved exhibits and batched sentence-level NLI scoring."""
     from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score, precision_recall_fscore_support
-    pairs, ex_spans, claim_spans = [], [], []
+    cache = pair_cache if pair_cache is not None else {}
+    missing_pairs = []
+    missing_set = set()
+    ex_sent_lists = []
+    claim_spans = []
     for c in claims:
         cid = str(c["claim_id"])
         exs = cached_exhibits.get(cid, [])
-        c_start = len(ex_spans)
+        c_start = len(ex_sent_lists)
         for e in exs:
             sents = _exhibit_sentences(e["text"])
-            s_start = len(pairs)
-            for s in sents:
-                pairs.append((s, c["claim"]))
-            ex_spans.append((s_start, len(pairs)))
-        claim_spans.append((c, c_start, len(ex_spans)))
+            keys = [(s, c["claim"]) for s in sents]
+            for k in keys:
+                if k not in cache and k not in missing_set:
+                    missing_set.add(k)
+                    missing_pairs.append(k)
+            ex_sent_lists.append(keys)
+        claim_spans.append((c, c_start, len(ex_sent_lists)))
 
-    flat_scores = score_nli_batch(pairs, nli_bundle, batch_size=batch_size) if pairs else []
+    if missing_pairs:
+        new_scores = score_nli_batch(missing_pairs, nli_bundle, batch_size=batch_size)
+        for k, sc_val in zip(missing_pairs, new_scores):
+            cache[k] = sc_val
+
     y_true, y_pred, total_all, abstained = [], [], 0, 0
     valid_labels = ("SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE")
     per_claim_scores = {}
 
     for c, cs, ce in claim_spans:
         sc = []
-        for s0, s1 in ex_spans[cs:ce]:
-            sub = flat_scores[s0:s1]
+        for keys in ex_sent_lists[cs:ce]:
+            sub = [cache[k] for k in keys]
             sc.append((max(x[0] for x in sub), max(x[1] for x in sub)) if sub else (0.0, 0.0))
         if not sc:
             pred = "INSUFFICIENT_EVIDENCE" if abstain else "SUPPORTED"

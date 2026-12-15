@@ -165,3 +165,54 @@ def test_no_gold_leakage_in_turn_prompts_or_inference(monkeypatch):
         assert "GOLD_SECRET" not in p
         assert "gold_label" not in p
         assert "gold_doc_ids" not in p
+
+
+def test_smoke_dataset_stratified_and_bounded():
+    """Verify smoke dataset samples 30 stratified claims and gold + <=500 distractor docs."""
+    claims = (
+        [{"claim_id": f"s{i}", "claim": f"Sup {i}", "gold_label": "SUPPORTED", "gold_doc_ids": [str(i)]} for i in range(20)]
+        + [{"claim_id": f"c{i}", "claim": f"Con {i}", "gold_label": "CONTRADICTED", "gold_doc_ids": [str(100 + i)]} for i in range(20)]
+        + [{"claim_id": f"n{i}", "claim": f"Nei {i}", "gold_label": None, "gold_doc_ids": []} for i in range(20)]
+    )
+    chunks = [{"chunk_id": f"ch_{i}", "doc_id": str(i), "title": "T", "text": f"Text {i}"} for i in range(700)]
+    smoke_chunks, smoke_claims = cr.build_smoke_dataset(
+        chunks, claims, n_claims=30, n_distractors=500, seed=42, force_include_claim="Sup 0"
+    )
+    assert len(smoke_claims) == 30
+    assert any(c["claim"] == "Sup 0" for c in smoke_claims)
+    sup_n = sum(1 for c in smoke_claims if c["gold_label"] == "SUPPORTED")
+    con_n = sum(1 for c in smoke_claims if c["gold_label"] == "CONTRADICTED")
+    nei_n = sum(1 for c in smoke_claims if c["gold_label"] is None)
+    assert (sup_n, con_n, nei_n) == (10, 10, 10)
+    smoke_docs = {c["doc_id"] for c in smoke_chunks}
+    assert len(smoke_docs) <= 520
+
+
+def test_ram_budget_guard_raises_on_exceeded(monkeypatch):
+    """Verify check_ram_budget raises MemoryError when RSS exceeds limit."""
+    import pytest
+    monkeypatch.setattr(cr, "get_rss_gb", lambda: 6.5)
+    with pytest.raises(MemoryError, match="RAM budget exceeded"):
+        cr.check_ram_budget(6.0, stage="test_stage")
+    assert cr.check_ram_budget(8.0, stage="test_stage") == 6.5
+
+
+def test_cache_key_deterministic_and_sensitive():
+    """Verify compute_cache_key is stable and changes on corpus or config change."""
+    c1 = [{"chunk_id": "a_0"}, {"chunk_id": "a_1"}]
+    k1 = cr.compute_cache_key(c1, {"mode": "smoke"})
+    k2 = cr.compute_cache_key(c1, {"mode": "smoke"})
+    k3 = cr.compute_cache_key(c1, {"mode": "full"})
+    assert k1 == k2
+    assert k1 != k3
+
+
+def test_checkpoint_append_and_resume(tmp_path):
+    """Verify JSONL checkpointing in run_eval.py saves and resumes per-claim records."""
+    import run_eval
+    ckpt = tmp_path / "ckpt.jsonl"
+    run_eval._append_checkpoint(str(ckpt), {"claim_id": "10", "verdict": "SUPPORTED"})
+    run_eval._append_checkpoint(str(ckpt), {"claim_id": "20", "verdict": "CONTRADICTED"})
+    loaded = run_eval._load_checkpoint(str(ckpt))
+    assert set(loaded.keys()) == {"10", "20"}
+    assert loaded["10"]["verdict"] == "SUPPORTED"
