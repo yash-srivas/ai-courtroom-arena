@@ -7,6 +7,11 @@ import os
 import random
 import time
 
+# Avoid 30s+ HuggingFace Hub DNS retry stalls when models are already cached locally.
+if os.path.exists(os.path.expanduser("~/.cache/huggingface/hub")):
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+
 import courtroom as cr
 from src import pipeline
 
@@ -196,7 +201,9 @@ def main():
         exs = cached_by_ret["C_Hybrid_RRF"][cid]
         pred, sc = verdict_metrics["C_Hybrid_RRF"]["_per_claim"][cid]
         seq = cr.generate_sequential_courtroom(
-            c["claim"], pred, exs, llm_bundle, nli_bundle=None, nli_scores=sc, max_retries=1 if is_smoke else 2
+            c["claim"], pred, exs, llm_bundle, nli_bundle=None, nli_scores=sc,
+            max_retries=1 if is_smoke else 2,
+            max_new_tokens=72 if is_smoke else 120,
         )
         rec = {"claim_id": cid, "claim": c["claim"], "verdict": pred, "seq": seq}
         raw_debates[cid] = rec

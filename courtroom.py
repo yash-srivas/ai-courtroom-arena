@@ -263,19 +263,21 @@ def load_nli_model(model_name="cross-encoder/nli-deberta-v3-base", lora_path=Non
 
 
 def score_nli_batch(pairs, nli_bundle, batch_size=32):
-    """Compute (entailment, contradiction) probabilities for arbitrary (premise, hypothesis) pairs in batches."""
+    """Compute (entailment, contradiction) probabilities for (premise, hypothesis) pairs using length-sorted batches."""
     import torch
     if not pairs:
         return []
     tok, model = nli_bundle["tokenizer"], nli_bundle["model"]
     device = nli_bundle["device"]
     ent_idx, con_idx = nli_bundle["ent_idx"], nli_bundle["con_idx"]
-    results = []
-    for i in range(0, len(pairs), batch_size):
-        chunk = pairs[i : i + batch_size]
+    # Sort by total character length so short sentences aren't padded to long ones (2-3x faster on CPU).
+    order = sorted(range(len(pairs)), key=lambda idx: len(pairs[idx][0]) + len(pairs[idx][1]))
+    results = [None] * len(pairs)
+    for i in range(0, len(order), batch_size):
+        idxs = order[i : i + batch_size]
         inputs = tok(
-            [p for p, _ in chunk],
-            [h for _, h in chunk],
+            [pairs[j][0] for j in idxs],
+            [pairs[j][1] for j in idxs],
             padding=True,
             truncation=True,
             max_length=512,
@@ -283,7 +285,8 @@ def score_nli_batch(pairs, nli_bundle, batch_size=32):
         ).to(device)
         with torch.no_grad():
             probs = torch.softmax(model(**inputs).logits, dim=-1).cpu().tolist()
-        results.extend((p[ent_idx], p[con_idx]) for p in probs)
+        for j, p in zip(idxs, probs):
+            results[j] = (p[ent_idx], p[con_idx])
     return results
 
 
@@ -683,7 +686,7 @@ def _deterministic_turn_fallback(turn_key, claim, exhibits, history, verdict, nl
     return f"Verdict INSUFFICIENT_EVIDENCE: neither entailment ({max_ent:.2f}) nor contradiction ({max_con:.2f}) reaches the 0.50 threshold across [E1]..[E{len(exhibits)}]."
 
 
-def generate_sequential_courtroom(claim, verdict, exhibits, llm_bundle, nli_bundle=None, nli_scores=None, max_retries=2):
+def generate_sequential_courtroom(claim, verdict, exhibits, llm_bundle, nli_bundle=None, nli_scores=None, max_retries=2, max_new_tokens=120):
     """Run 5-turn sequential debate with strict parsing, anti-copy/repeat retries, and NLI citation validation."""
     turn_specs = [
         ("defence_opening", "def", "DEFENCE (OPENING)"),
@@ -712,13 +715,14 @@ def generate_sequential_courtroom(claim, verdict, exhibits, llm_bundle, nli_bund
                 raw, n_tok, sec = generate_turn_text(
                     turn_key, claim, exhibits, llm_bundle,
                     history=history, verdict=verdict if turn_key == "judge_verdict" else None,
+                    max_new_tokens=max_new_tokens,
                 )
             else:
                 try:
                     raw, n_tok, sec = generate_turn_text(
                         turn_key, claim, exhibits, llm_bundle,
                         history=history, verdict=verdict if turn_key == "judge_verdict" else None,
-                        do_sample=True, temperature=0.7,
+                        max_new_tokens=max_new_tokens, do_sample=True, temperature=0.7,
                     )
                 except TypeError:
                     raw, n_tok, sec = generate_turn_text(
@@ -1178,8 +1182,11 @@ def get_rss_gb():
 
             pmc = PROCESS_MEMORY_COUNTERS()
             pmc.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
-            h = ctypes.windll.kernel32.GetCurrentProcess()
-            if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb):
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.restype = ctypes.c_void_p
+            k32.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(PROCESS_MEMORY_COUNTERS), wintypes.DWORD]
+            k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+            if k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
                 return pmc.WorkingSetSize / (1024 ** 3)
         except Exception:
             pass
