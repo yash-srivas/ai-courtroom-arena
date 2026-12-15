@@ -20,20 +20,20 @@ retrieval:
   rrf_weights:
     bm25: 1.0
     dense: 1.5
-  dense_model: "BAAI/bge-small-en-v1.5"
+  dense_model: "sentence-transformers/all-MiniLM-L6-v2"
   dense_query_prefix: "Represent this sentence for searching relevant passages: "
   faiss_index_type: "IndexFlatIP"
   reranker_model: "cross-encoder/ms-marco-MiniLM-L-12-v2"
 
 nli:
-  model: "cross-encoder/nli-deberta-v3-base"
+  model: "cross-encoder/nli-deberta-v3-small"
   lora_path: "results/nli_lora"
   threshold: 0.5
   abstain: true
   max_length: 512
 
 generator:
-  model: "Qwen/Qwen2.5-0.5B-Instruct"
+  model: "Qwen/Qwen2.5-1.5B-Instruct"
   lora_path: "results/llm_lora"
   attn_implementation: "sdpa"
   do_sample: false

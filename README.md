@@ -1,6 +1,6 @@
 # AI Courtroom Arena (Course N1: Domain RAG + LLM Assistant)
 
-An educational Retrieval-Augmented Generation (RAG), NLI fact-checking, and extractive QA application over **SciFact** and **SQuAD v1.1**.
+An educational Retrieval-Augmented Generation (RAG), NLI fact-checking, and extractive QA application over **NASA Science (Solar System)** (in `N1_Courtroom_Arena.ipynb`) as well as **SciFact** and **SQuAD v1.1**.
 
 > **Disclaimer:** Educational project. Not medical, legal or professional advice.
 
@@ -17,7 +17,7 @@ All model inference runs in **Google Colab** or **Kaggle Notebooks** (GPU T4), n
    - **Cell 2:** Install `requirements.txt` dependencies.
    - **Cell 3:** Load SciFact (`300` unique validation claims, `45,952` chunks) and SQuAD v1.1 (`2,067` paragraphs, `200` sampled questions, `seed=42`).
    - **Cell 4:** Build or reload cached BM25 and FAISS indexes.
-   - **Cell 5:** Load NLI (`cross-encoder/nli-deberta-v3-base`), reranker (`cross-encoder/ms-marco-MiniLM-L-12-v2`), QA reader (`deepset/roberta-base-squad2`), and generator (`Qwen/Qwen2.5-0.5B-Instruct`).
+   - **Cell 5:** Load NLI (`cross-encoder/nli-deberta-v3-small`), dense encoder (`sentence-transformers/all-MiniLM-L6-v2`), reranker (`cross-encoder/ms-marco-MiniLM-L-12-v2`), QA reader (`deepset/roberta-base-squad2`), and generator (`Qwen/Qwen2.5-1.5B-Instruct`).
    - **Cells 6–12:** Single example + full evaluation + KPI export.
 3. **Launch UI (same session, preferred):** Run **Cell 13** (`build_demo(resources=resources)` + `demo_v2.launch(css=COURTROOM_CSS, share=True)`), which reuses preloaded notebook models/indexes and prints one plain-text fallback case.
 4. **Separate process (reloads models):** Restart runtime, `cd` to repo, `pip install -r requirements.txt`, then `python app.py`.

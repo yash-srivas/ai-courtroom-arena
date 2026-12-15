@@ -130,7 +130,7 @@ def build_bm25_index(chunks):
     return BM25Okapi(tokenized)
 
 
-def build_dense_index(chunks, model_name="BAAI/bge-small-en-v1.5"):
+def build_dense_index(chunks, model_name="sentence-transformers/all-MiniLM-L6-v2"):
     """Encode chunks with normalized embeddings and store in FAISS IndexFlatIP."""
     import faiss
     from sentence_transformers import SentenceTransformer
@@ -241,7 +241,7 @@ def _maybe_load_peft_adapter(model, lora_path):
     return model
 
 
-def load_nli_model(model_name="cross-encoder/nli-deberta-v3-base", lora_path=None):
+def load_nli_model(model_name="cross-encoder/nli-deberta-v3-small", lora_path=None):
     """Load NLI cross-encoder (with optional LoRA adapter) and resolve label indices."""
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -385,7 +385,7 @@ def check_citations(text, valid_ids):
     return cleaned, sorted(set(invalid))
 
 
-def load_llm(model_name="Qwen/Qwen2.5-0.5B-Instruct", lora_path=None):
+def load_llm(model_name="Qwen/Qwen2.5-1.5B-Instruct", lora_path=None):
     """Load Qwen2.5-0.5B-Instruct (with optional LoRA adapter) and SDPA attention."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -1234,7 +1234,7 @@ def compute_cache_key(chunks, config_dict=None):
     return h.hexdigest()[:12]
 
 
-def load_or_build_cached_indexes(chunks, cache_dir="results/cache", model_name="BAAI/bge-small-en-v1.5", config_dict=None):
+def load_or_build_cached_indexes(chunks, cache_dir="results/cache", model_name="sentence-transformers/all-MiniLM-L6-v2", config_dict=None):
     """Load or build BM25 + BGE FAISS index + embeddings keyed by corpus+config hash."""
     import faiss
     import numpy as np

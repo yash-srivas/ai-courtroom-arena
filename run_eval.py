@@ -63,7 +63,7 @@ def main():
     parser.add_argument("--cache-dir", default="results/cache")
     parser.add_argument("--output-dir", default="results")
     parser.add_argument("--max-ram-gb", type=float, default=6.0, help="Abort cleanly if RSS exceeds this GB limit.")
-    parser.add_argument("--llm-model", default="Qwen/Qwen2.5-0.5B-Instruct")
+    parser.add_argument("--llm-model", default="Qwen/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--debate-limit", type=int, default=None, help="Override number of claims to run 5-turn debate on.")
     args = parser.parse_args()
 
@@ -136,7 +136,7 @@ def main():
     peak_rss = max(peak_rss, cr.check_ram_budget(args.max_ram_gb, "post_retrieval_unload"))
 
     # 3. Load NLI and score verdicts (with checkpointing in full mode)
-    nli_bundle = cr.load_nli_model("cross-encoder/nli-deberta-v3-base")
+    nli_bundle = cr.load_nli_model("cross-encoder/nli-deberta-v3-small")
     peak_rss = max(peak_rss, cr.check_ram_budget(args.max_ram_gb, "load_nli"))
 
     verdict_metrics = {}
@@ -216,7 +216,7 @@ def main():
     _unload(llm_bundle)
 
     # 4. Reload NLI for per-sentence citation validation & removal
-    nli_bundle = cr.load_nli_model("cross-encoder/nli-deberta-v3-base")
+    nli_bundle = cr.load_nli_model("cross-encoder/nli-deberta-v3-small")
     t_cit0 = time.perf_counter()
     validated_debates = {}
     for cid, rec in raw_debates.items():
